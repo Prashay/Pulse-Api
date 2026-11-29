@@ -817,6 +817,7 @@ code, pre, .body-editor, .resp-pre, .console-terminal-lines, .console-terminal-i
   color: var(--text);
 }
 
+.tree-action-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 .tree-action-btn.danger-hover:hover {
   color: var(--err);
   background: rgba(239, 68, 68, 0.18);

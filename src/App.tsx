@@ -27,6 +27,7 @@ import {
   duplicateNode,
   findRequest,
   insertNode,
+  moveNode,
   parentFolderId,
   removeNode,
   renameNode,
@@ -1830,6 +1831,9 @@ export default function App({ initialData }: { initialData: AppData }) {
             );
           }}
           onDuplicateNode={duplicateTreeNode}
+          onMoveNode={(id, direction) =>
+            patchData((prev) => ({ ...prev, collections: moveNode(prev.collections, id, direction) }))
+          }
           onImportClick={() => setImportOpen(true)}
           onImportCurl={() => setCurlOpen(true)}
           onSelectEnv={(id) => patchData({ activeEnvId: id })}

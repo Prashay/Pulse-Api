@@ -26,6 +26,7 @@ interface Props {
   onRenameNode: (id: string, newName?: string) => void;
   onDeleteNode: (id: string) => void;
   onDuplicateNode?: (id: string, collectionId: string) => void;
+  onMoveNode?: (id: string, direction: "up" | "down") => void;
   onImportClick: () => void;
   onImportCurl: () => void;
   onSelectEnv: (id: string) => void;
@@ -734,6 +735,7 @@ export function Sidebar(props: Props) {
                     onRenameNode={props.onRenameNode}
                     onDeleteNode={props.onDeleteNode}
                     onDuplicateNode={props.onDuplicateNode}
+                    onMoveNode={props.onMoveNode}
                   />
                 )}
               </div>
@@ -990,10 +992,11 @@ function NodeList(props: {
   onRenameNode: (id: string, newName?: string) => void;
   onDeleteNode: (id: string) => void;
   onDuplicateNode?: (id: string, collectionId: string) => void;
+  onMoveNode?: (id: string, direction: "up" | "down") => void;
 }) {
   return (
     <>
-      {props.nodes.map((node) => {
+      {props.nodes.map((node, index) => {
         if (node.type === "folder") {
           const isFolderCollapsed = props.isSearching
             ? (props.collapsed[node.id] ?? false)
@@ -1134,6 +1137,28 @@ function NodeList(props: {
               <span className="name" title="Double-click to rename request">{node.name}</span>
             )}
             <div className="tree-actions-group" onClick={(e) => e.stopPropagation()}>
+              {props.onMoveNode && !props.isSearching && (
+                <>
+                  <button
+                    className="tree-action-btn"
+                    title="Move up"
+                    aria-label={`Move "${node.name}" up`}
+                    disabled={index === 0}
+                    onClick={() => props.onMoveNode?.(node.id, "up")}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    className="tree-action-btn"
+                    title="Move down"
+                    aria-label={`Move "${node.name}" down`}
+                    disabled={index === props.nodes.length - 1}
+                    onClick={() => props.onMoveNode?.(node.id, "down")}
+                  >
+                    ↓
+                  </button>
+                </>
+              )}
               {props.onDuplicateNode && (
                 <button
                   className="tree-action-btn"

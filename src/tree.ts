@@ -116,6 +116,26 @@ function removeFromNodes(nodes: TreeNode[], nodeId: string): TreeNode[] {
     );
 }
 
+/** Swap a node with its neighbour inside the same parent list. */
+export function moveNode(
+  collections: Collection[],
+  nodeId: string,
+  direction: "up" | "down"
+): Collection[] {
+  const move = (nodes: TreeNode[]): TreeNode[] => {
+    const index = nodes.findIndex((n) => n.id === nodeId);
+    if (index !== -1) {
+      const target = direction === "up" ? index - 1 : index + 1;
+      if (target < 0 || target >= nodes.length) return nodes;
+      const next = [...nodes];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    }
+    return nodes.map((n) => (n.type === "folder" ? { ...n, children: move(n.children) } : n));
+  };
+  return collections.map((col) => ({ ...col, children: move(col.children) }));
+}
+
 export function renameNode(
   collections: Collection[],
   nodeId: string,
