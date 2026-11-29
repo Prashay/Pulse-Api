@@ -99,6 +99,14 @@ function findPath(nodes: TreeNode[], id: string, acc: string[]): string[] | null
 }
 
 
+// Dashboard panels per theme. "combined" = every layout's panels together.
+const OVERVIEW_BY_THEME: Partial<Record<ThemeMode, "glass" | "pearl" | "graphite" | "combined">> = {
+  "mono-graphite": "graphite",
+  "mono-slate": "pearl",
+  "mono-stone": "glass",
+  "mono-ink": "combined",
+};
+
 export default function App({ initialData }: { initialData: AppData }) {
   const [data, setData] = useState(initialData);
   const [workspaceSaveError, setWorkspaceSaveError] = useState(false);
@@ -147,8 +155,17 @@ export default function App({ initialData }: { initialData: AppData }) {
   };
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem("pulse_theme");
-    if (saved === "dark-glass") return "pearl";
-    return THEME_PRESETS.find((preset) => preset.id === saved)?.id ?? "blue";
+    // Retired themes map to their closest replacement.
+    const retired: Record<string, ThemeMode> = {
+      graphite: "mono-graphite",
+      blue: "mono-slate",
+      dark: "mono-ink",
+      glass: "mono-stone",
+      pearl: "light",
+      "dark-glass": "light",
+    };
+    const id = (saved && retired[saved]) ?? saved;
+    return THEME_PRESETS.find((preset) => preset.id === id)?.id ?? "mono-graphite";
   });
   const [tabs, setTabs] = useState<TabState[]>(() => {
     const firstCol = data.collections[0];
@@ -1613,12 +1630,12 @@ export default function App({ initialData }: { initialData: AppData }) {
             }}
             aria-label="Quick Toggle Theme"
           >
-            {theme === "light" || theme === "pearl" || theme === "glass" ? (
+            {theme === "light" ? (
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
-            ) : theme === "dark" || theme === "graphite" ? (
+            ) : theme.startsWith("mono-") ? (
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
@@ -1830,7 +1847,8 @@ export default function App({ initialData }: { initialData: AppData }) {
         />
         {viewMode === "dashboard" ? (
           <DashboardView
-            overviewStyle={theme === "glass" || theme === "pearl" || theme === "graphite" ? theme : undefined}
+            overviewStyle={OVERVIEW_BY_THEME[theme]}
+            monoTone={theme.startsWith("mono-")}
             collections={data.collections}
             environments={data.environments}
             activeEnvId={data.activeEnvId}

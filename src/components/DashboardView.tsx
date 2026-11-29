@@ -4,10 +4,15 @@ import { METHOD_COLORS } from "../types";
 import { collectRequests, getProxyBaseUrl } from "../request";
 import { ResponsePane } from "./ResponsePane";
 
-type OverviewStyle = "glass" | "pearl" | "graphite";
+// Which panels the overview shows. "combined" = every layout's panels together.
+// Colour is separate: `monoTone` draws any layout in the mono themes' grays.
+type OverviewStyle = "glass" | "pearl" | "graphite" | "combined";
+
+const MONO_TONES = ["#e4e4e7", "#b9b9bf", "#94949b", "#76767d", "#cfcfd4", "#a6a6ad", "#86868d", "#68686f", "#5a5a60"];
 
 interface Props {
   overviewStyle?: OverviewStyle;
+  monoTone?: boolean;
   collections: Collection[];
   environments: Environment[];
   activeEnvId: string | null;
@@ -24,14 +29,16 @@ interface Props {
   onOpenDownload?: () => void;
 }
 
-function GraphiteCharts({ dates, activity, history }: { dates: Date[]; activity: number[]; history: HistoryEntry[] }) {
+function GraphiteCharts({ dates, activity, history, mono = false, combined = false }: {
+  dates: Date[]; activity: number[]; history: HistoryEntry[]; mono?: boolean; combined?: boolean;
+}) {
   const peak = Math.max(1, ...activity);
   const points = activity.map((count, index) => [index * 50, 94 - count / peak * 82]);
   const line = points.map((point) => point.join(",")).join(" ");
   const totalRuns = activity.reduce((total, count) => total + count, 0);
   const methods = new Map<HistoryEntry["method"], number>();
   for (const run of history) methods.set(run.method, (methods.get(run.method) ?? 0) + 1);
-  const colors = ["#d9ed52", "#80cbad", "#74a7bd", "#d9a578", "#bd9dc4", "#98a174", "#e48e94", "#b3c1cb", "#a2a7a1"];
+  const colors = mono ? MONO_TONES : ["#d9ed52", "#80cbad", "#74a7bd", "#d9a578", "#bd9dc4", "#98a174", "#e48e94", "#b3c1cb", "#a2a7a1"];
   const anglePerMethod = 2 * Math.PI / Math.max(1, methods.size);
   const distribution = [...methods].sort((a, b) => b[1] - a[1]).map(([method, count], index) => {
     const color = colors[index % colors.length];
@@ -48,7 +55,7 @@ function GraphiteCharts({ dates, activity, history }: { dates: Date[]; activity:
     <>
       <div className="dash-card graphite-trend">
         <div className="dash-card-header">
-          <h3 className="dash-card-title">Recorded runs by day</h3>
+          <h3 className="dash-card-title">{combined ? "Run trend" : "Recorded runs by day"}</h3>
           <span className="graphite-chart-period">Last 7 days</span>
         </div>
         <div className="graphite-chart-summary"><strong>{totalRuns}</strong><span>recorded runs</span></div>
@@ -103,8 +110,9 @@ function GraphiteCharts({ dates, activity, history }: { dates: Date[]; activity:
   );
 }
 
-function DashboardOverview({ style, collections, history, passed, activeEnvironment, proxyOnline, totalRequests }: {
+function DashboardOverview({ style: requestedStyle, monoTone = false, collections, history, passed, activeEnvironment, proxyOnline, totalRequests }: {
   style: OverviewStyle;
+  monoTone?: boolean;
   collections: Collection[];
   history: HistoryEntry[];
   passed: number;
@@ -112,6 +120,11 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
   proxyOnline?: boolean;
   totalRequests: number;
 }) {
+  const combined = requestedStyle === "combined";
+  const style: Exclude<OverviewStyle, "combined"> = combined ? "graphite" : requestedStyle;
+  const showRing = style === "glass" || combined;
+  const showMostUsed = style === "glass" || combined;
+  const showDaily = style === "pearl" || combined;
   const rate = history.length ? Math.round(passed / history.length * 100) : 0;
   const [daysAgo, setDaysAgo] = useState(0);
   const dates = Array.from({ length: 7 }, (_, index) => {
@@ -128,7 +141,7 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
   const activityMax = Math.max(1, ...activity);
   const apiCounts = new Map<string, { method: HistoryEntry["method"]; url: string; count: number }>();
   let dailyRuns = 0;
-  if (style === "glass") {
+  if (showMostUsed) {
     const day = dates[dates.length - 1 - daysAgo];
     const end = new Date(day);
     end.setDate(end.getDate() + 1);
@@ -145,10 +158,10 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
   const maxRuns = mostUsed[0]?.count ?? 1;
 
   return (
-    <section className={`dashboard-overview overview-${style}`} aria-label="Workspace overview">
+    <section className={`dashboard-overview overview-${style}${combined ? " overview-combined" : ""}${monoTone ? " overview-mono" : ""}`} aria-label="Workspace overview">
       <div className="dash-card overview-outcomes">
         <h3 className="dash-card-title">Request outcomes</h3>
-        {style === "glass" && (
+        {showRing && (
           <div className="overview-ring" style={{ background: history.length ? `conic-gradient(var(--accent) ${rate}%, var(--glass-chart-track) 0)` : undefined }} aria-hidden="true">
             <span>{history.length}</span>
           </div>
@@ -165,21 +178,18 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
           <span>{passed} succeeded</span><span>{history.length - passed} failed</span>
         </div>
       </div>
-      {style !== "graphite" && <div className="dash-card overview-chart">
+      {showMostUsed && <div className="dash-card overview-chart overview-most-used">
         <div className="overview-chart-header">
-          <h3 className="dash-card-title">{style === "glass" ? "Most used APIs" : "Recorded runs by day"}</h3>
-          {style === "glass" && (
-            <select aria-label="API usage day" value={daysAgo} onChange={(event) => setDaysAgo(Number(event.target.value))}>
-              {[...dates].reverse().map((day, index) => (
-                <option key={day.getTime()} value={index}>
-                  {index === 0 ? "Today" : day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
-                </option>
-              ))}
-            </select>
-          )}
+          <h3 className="dash-card-title">Most used APIs</h3>
+          <select aria-label="API usage day" value={daysAgo} onChange={(event) => setDaysAgo(Number(event.target.value))}>
+            {[...dates].reverse().map((day, index) => (
+              <option key={day.getTime()} value={index}>
+                {index === 0 ? "Today" : day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+              </option>
+            ))}
+          </select>
         </div>
-        {style === "glass" ? (
-          <>
+        <>
             <div className="api-usage-counters">
               <div><span>Recorded runs</span><strong>{dailyRuns}</strong></div>
               <div><span>Unique APIs</span><strong>{apiCounts.size}</strong></div>
@@ -197,8 +207,10 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
                 ))}
               </ol>
             ) : <p className="muted">No API runs recorded for this day.</p>}
-          </>
-        ) : (
+        </>
+      </div>}
+      {showDaily && <div className="dash-card overview-chart overview-daily">
+        <div className="overview-chart-header"><h3 className="dash-card-title">Recorded runs by day</h3></div>
           <div className="overview-activity">
             {dates.map((day, index) => (
               <div key={day.getTime()} title={day.toLocaleDateString()}>
@@ -208,9 +220,8 @@ function DashboardOverview({ style, collections, history, passed, activeEnvironm
               </div>
             ))}
           </div>
-        )}
       </div>}
-      {style === "graphite" && <GraphiteCharts dates={dates} activity={activity} history={history} />}
+      {style === "graphite" && <GraphiteCharts dates={dates} activity={activity} history={history} mono={monoTone} combined={combined} />}
       <div className="overview-workspace">
         <div className="dash-card"><h3 className="dash-card-title">Collections</h3><strong className="overview-value">{collections.length}</strong><div className="muted">{totalRequests} endpoints</div></div>
         <div className="dash-card"><h3 className="dash-card-title">Active environment</h3><strong>{activeEnvironment ?? "None"}</strong></div>
@@ -243,6 +254,7 @@ function RequestLatency({ run }: { run?: HistoryEntry }) {
 
 export function DashboardView({
   overviewStyle,
+  monoTone,
   collections,
   environments,
   activeEnvId,
@@ -416,6 +428,7 @@ export function DashboardView({
       {overviewStyle ? (
         <DashboardOverview
           style={overviewStyle}
+          monoTone={monoTone}
           collections={collections}
           history={history}
           passed={passedTests}

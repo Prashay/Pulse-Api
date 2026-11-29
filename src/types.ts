@@ -8,7 +8,9 @@ export type HttpMethod =
   | "OPTIONS"
   | "WS";
 
-export type ThemeMode = "blue" | "dark" | "light" | "glass" | "pearl" | "graphite";
+export type ThemeMode =
+  | "light"
+  | "mono-graphite" | "mono-slate" | "mono-ink" | "mono-stone";
 
 export type BodyMode = "none" | "raw" | "json" | "form-urlencoded";
 export type AuthType = "none" | "bearer" | "basic" | "apikey";
